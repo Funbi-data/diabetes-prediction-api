@@ -1,52 +1,80 @@
-from fastapi import FastAPI
-from pydantic import BaseModel
+from fastapi import FastAPI, Form, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
 import joblib
 import pandas as pd
 
-# Load the trained model
+# ===========================
+# Load trained model
+# ===========================
 model = joblib.load("diabetes_model.joblib")
 
+# ===========================
 # Create FastAPI app
+# ===========================
 app = FastAPI(
-    title="Diabetes Prediction API",
-    description="Predicts whether a patient is diabetic using a trained Random Forest model.",
-    version="1.0"
+    title="Diabetes Prediction App"
 )
 
-# Input data model
-class Patient(BaseModel):
-    Pregnancies: int
-    Glucose: float
-    BloodPressure: float
-    SkinThickness: float
-    Insulin: float
-    BMI: float
-    DiabetesPedigreeFunction: float
-    Age: int
+# ===========================
+# Templates
+# ===========================
+templates = Jinja2Templates(directory="templates")
 
-# Home endpoint
-@app.get("/")
-def home():
-    return {"message": "Welcome to the Diabetes Prediction API"}
 
-# Prediction endpoint
-@app.post("/predict")
-def predict(data: Patient):
+# ===========================
+# Home Page
+# ===========================
+@app.get("/", response_class=HTMLResponse)
+async def home(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={"request": request}
+    )
 
+
+# ===========================
+# Prediction Route
+# ===========================
+@app.post("/predict", response_class=HTMLResponse)
+async def predict(
+    request: Request,
+    Pregnancies: int = Form(...),
+    Glucose: float = Form(...),
+    BloodPressure: float = Form(...),
+    SkinThickness: float = Form(...),
+    Insulin: float = Form(...),
+    BMI: float = Form(...),
+    DiabetesPedigreeFunction: float = Form(...),
+    Age: int = Form(...)
+):
+
+    # Create dataframe
     input_data = pd.DataFrame([{
-        "Pregnancies": data.Pregnancies,
-        "Glucose": data.Glucose,
-        "BloodPressure": data.BloodPressure,
-        "SkinThickness": data.SkinThickness,
-        "Insulin": data.Insulin,
-        "BMI": data.BMI,
-        "DiabetesPedigreeFunction": data.DiabetesPedigreeFunction,
-        "Age": data.Age
+        "Pregnancies": Pregnancies,
+        "Glucose": Glucose,
+        "BloodPressure": BloodPressure,
+        "SkinThickness": SkinThickness,
+        "Insulin": Insulin,
+        "BMI": BMI,
+        "DiabetesPedigreeFunction": DiabetesPedigreeFunction,
+        "Age": Age
     }])
 
+    # Predict
     prediction = model.predict(input_data)[0]
 
-    return {
-        "prediction": int(prediction),
-        "result": "Diabetic" if prediction == 1 else "Not Diabetic"
+    # Convert prediction to text
+    result = "Diabetic" if prediction == 1 else "Not Diabetic"
+
+    # Return HTML page
+    return templates.TemplateResponse(
+    request=request,
+    name="result.html",
+    context={
+        "request": request,
+        "prediction": result
     }
+)
+    
